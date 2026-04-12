@@ -1,5 +1,6 @@
 node_modules
-pnpm-lock.yaml
 dist
 coverage
 *.log
+.env
+.env.*
