@@ -1,43 +1,76 @@
-# Ingress Firewall (OpenClaw Plugin)
+# openclaw-ingress-firewall
 
-Policy-driven middleware guardrails for inbound OpenClaw traffic.
+Policy-driven ingress firewall middleware for OpenClaw.
 
-## What it does
+This plugin adds a reusable security layer that inspects untrusted inbound content before it reaches model prompts or high-risk tool calls.
 
-- Scans inbound text before model execution (`before_agent_reply`)
-- Scans risky tool calls before execution (`before_tool_call`)
-- Applies route-aware enforcement policy (allow/warn/block)
-- Supports local text scanner and pluggable external scanners
-- Supports optional adapter to existing `steg-sanitizer` script
+## Status
 
-## Design goals
+- License: **MIT**
+- Maturity: **alpha / early implementation**
+- Default posture: **disabled until explicitly enabled in OpenClaw config**
 
-- Reusable across any OpenClaw instance
-- Fail-closed for strict routes
-- Channel/agent/tool-aware policy matching
-- No automatic activation on install
+## Why this exists
 
-## Install (local path)
+OpenClaw can ingest content from many trust boundaries (internal chat, customer channels, webhooks, HTTP APIs, tool inputs). This plugin centralizes sanitization and policy decisions so teams do not depend on manual scanning habits.
+
+## What it enforces
+
+Current hook coverage:
+
+- `before_agent_reply`: scans inbound text before model execution
+- `before_tool_call`: scans risky tool-call parameters before execution
+
+Policy actions:
+
+- `allow`
+- `warn`
+- `block`
+
+Scanner sources:
+
+- built-in local text heuristics
+- optional `steg-sanitizer` adapter
+- optional external command-based scanners
+
+## Threat model (high-level)
+
+Targets:
+
+- prompt injection attempts
+- hidden Unicode payloads
+- suspicious data crossing trust boundaries
+- untrusted tool arguments (web/file heavy flows)
+
+Non-goals (for now):
+
+- full malware sandboxing
+- auto-disinfection/rewriting of malicious payloads
+- universal file-type deep forensics
+
+## Quick start (local development)
+
+```bash
+pnpm install
+pnpm lint
+pnpm test
+pnpm build
+```
+
+## Install as OpenClaw plugin
 
 ```bash
 openclaw plugins install --link /path/to/openclaw-ingress-firewall
 ```
 
-## Build
-
-```bash
-pnpm install
-pnpm build
-```
-
-## Configure
+## Example config (kept disabled until review)
 
 ```json5
 {
   plugins: {
     entries: {
       "ingress-firewall": {
-        enabled: false, // keep false until approved
+        enabled: false,
         config: {
           enabled: true,
           warnOnly: false,
@@ -53,14 +86,14 @@ pnpm build
           },
           routes: [
             {
-              id: "pulse-strict",
+              id: "customer-facing-strict",
               match: { agentId: "pulse" },
               warnAt: "LOW",
               blockAt: "MEDIUM",
               onScannerError: "block"
             },
             {
-              id: "discord-internal-balanced",
+              id: "internal-balanced",
               match: { channelId: "discord" },
               warnAt: "MEDIUM",
               blockAt: "HIGH",
@@ -79,12 +112,44 @@ pnpm build
 }
 ```
 
-## Notes
+## Agent-friendly contributor map
 
-- For strict customer-facing routes, set `onScannerError: "block"`.
-- For internal team routes, start with warn-first and tighten later.
-- This repo ships middleware only. It does not auto-wire itself into any running OpenClaw instance.
+If you are an AI agent (or a human contributor), start here:
+
+1. Read `CONTRIBUTING.md`
+2. Run `pnpm lint && pnpm test && pnpm build`
+3. Keep changes scoped to one behavior per PR
+4. Add/adjust tests with every behavior change
+5. Do not enable this plugin in runtime configs in the same PR
+
+Core files:
+
+- `src/index.ts` -> plugin registration + config schema
+- `src/policy.ts` -> route matching + allow/warn/block decisions
+- `src/scanners/*` -> scanner adapters and orchestration
+- `src/hooks/*` -> enforcement hooks
+- `examples/openclaw.config.patch.json` -> config template only (not auto-applied)
+
+## Fully automated contributor incentives (no bounty, no direct maintainer interaction required)
+
+This project can reward contributors through machine-verifiable outcomes:
+
+- merged PR appears in git history + contributor graph
+- release notes can be generated from merged conventional commits
+- a benchmark/regression board can score contributions on:
+  - reduced false positives
+  - improved test coverage
+  - lower scan latency
+  - fewer bypass regressions
+
+In short: ship measurable improvements, get durable public attribution.
+
+## Security notes
+
+- Keep deployment tokens/credentials out of this repo.
+- Treat all scanner subprocess outputs as untrusted and parse defensively.
+- Prefer fail-closed for customer-facing routes.
 
 ## License
 
-MIT
+MIT (see `LICENSE`).
