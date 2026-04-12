@@ -1,0 +1,44 @@
+{
+  "plugins": {
+    "entries": {
+      "ingress-firewall": {
+        "enabled": false,
+        "config": {
+          "enabled": true,
+          "warnOnly": false,
+          "riskyTools": ["web_fetch", "browser", "pdf", "image", "read"],
+          "scanners": {
+            "localText": { "enabled": true },
+            "stegSanitizer": {
+              "enabled": true,
+              "command": "python3",
+              "scriptPath": "~/.openclaw/skills/steg-sanitizer/sanitize.py",
+              "timeoutMs": 5000
+            }
+          },
+          "routes": [
+            {
+              "id": "pulse-strict",
+              "match": { "agentId": "pulse" },
+              "warnAt": "LOW",
+              "blockAt": "MEDIUM",
+              "onScannerError": "block"
+            },
+            {
+              "id": "internal-discord",
+              "match": { "channelId": "discord" },
+              "warnAt": "MEDIUM",
+              "blockAt": "HIGH",
+              "onScannerError": "warn"
+            }
+          ],
+          "fallback": {
+            "warnAt": "MEDIUM",
+            "blockAt": "HIGH",
+            "onScannerError": "warn"
+          }
+        }
+      }
+    }
+  }
+}
